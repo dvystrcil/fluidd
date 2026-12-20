@@ -163,14 +163,14 @@ export default class ProbeAccuracyDialog extends Mixins(StateMixin, ToolheadMixi
   }
 
   get chartOptions(): EChartsOption {
-    const isDark: boolean = this.$typedState.config.uiSettings.theme.isDark
+    const colors = this.$typedGetters['charts/getChartColors']
 
-    const fontColor = isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)'
+    const fontColor = colors.font
 
     const splitLine = {
       show: true,
       lineStyle: {
-        color: isDark ? '#ffffff' : '#000000',
+        color: colors.line,
         opacity: 0.05
       }
     }
@@ -191,8 +191,8 @@ export default class ProbeAccuracyDialog extends Mixins(StateMixin, ToolheadMixi
       tooltip: {
         trigger: 'axis',
         confine: true,
-        backgroundColor: isDark ? 'rgba(15,15,15,0.75)' : 'rgba(255,255,255,0.75)',
-        borderColor: isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
+        backgroundColor: colors.tooltipBackground,
+        borderColor: colors.tooltipBorder,
         textStyle: {
           color: fontColor
         },

@@ -4,6 +4,7 @@ import type { GetterTree } from 'vuex'
 import { Globals } from '@/globals'
 import vuetify from '@/plugins/vuetify'
 import { tooltipDimensionName, tooltipValue } from '@/util/chart-tooltip'
+import { type ChartColors, chartColors } from '@/util/vscode-theme/charts'
 import type { RootState } from '../types'
 import type { ChartState } from './types'
 
@@ -22,32 +23,37 @@ export const getters = {
   },
 
   /**
+   * Chart colours: Fluidd's dark or light set, or the imported VS Code theme's roles.
+   */
+  getChartColors: (state, getters, rootState) => chartColors(rootState.config.uiSettings.theme),
+
+  /**
    * Return base chart options given a chart type.
    */
   getBaseChartOptions:
-    (state, getters, rootState) =>
+    (state, getters) =>
     (tooltipSuffix: Record<string, string> = {}): EChartsOption => {
       // Common properties across all chart types.
-      const isDark = rootState.config.uiSettings.theme.isDark
+      const colors = getters.getChartColors as ChartColors
       const isMobile = vuetify.framework.breakpoint.mobile
 
-      const fontColor = isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)'
+      const fontColor = colors.font
       const fontSize = isMobile ? 13 : 14
 
       const lineStyle = {
-        color: isDark ? '#ffffff' : '#000000',
+        color: colors.line,
         opacity: 0.05
       }
 
       const grid: EChartsOption['grid'] = {
         show: true,
         borderWidth: 1,
-        borderColor: isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'
+        borderColor: colors.grid
       }
 
       const tooltip: EChartsOption['tooltip'] = {
-        backgroundColor: isDark ? 'rgba(15,15,15,0.75)' : 'rgba(255,255,255,0.75)',
-        borderColor: isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)',
+        backgroundColor: colors.tooltipBackground,
+        borderColor: colors.tooltipBorder,
         textStyle: {
           color: fontColor,
           fontSize
