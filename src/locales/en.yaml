@@ -985,9 +985,9 @@ app:
       warn_on_stepper_driver_overheating: Trinamic drivers only
     vscode_theme:
       choose_file: Choose file
-      custom_css_warning: >-
-        .fluidd-theme/custom.css holds a theme-guide block. Its rules win over an
-        imported theme: remove the block to see the imported theme.
+      custom_css_note: >-
+        .fluidd-theme/custom.css holds a theme-guide block. The imported theme
+        replaces its colours; its glass and layout settings still apply.
       dialog_title: Import VS Code theme
       file: Theme file
       file_hint: A theme .json or .jsonc file, or an extension .vsix file
