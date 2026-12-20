@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { darkColors, darkRules, lightRules } from '@/monaco/editor-themes'
+import * as gcode from '@/monaco/language/gcode.monarch'
+import * as klipper from '@/monaco/language/klipper-config.monarch'
+import log from '@/monaco/language/log.monarch'
+import * as moonraker from '@/monaco/language/moonraker-config.monarch'
 import type { VscodeThemeConfig } from '@/store/config/types'
 import {
   EDITOR_SCOPES,
@@ -18,11 +22,44 @@ const withTokens = (tokenColors: unknown, colors: Record<string, string> = {}) =
   tokenColors
 })
 
+// Every token type a Monarch tokenizer can emit: rule actions, groups and `cases`
+const emittedTokens = (): string[] => {
+  const out = new Set<string>()
+  const walk = (action: unknown): void => {
+    if (typeof action === 'string') out.add(action)
+    else if (Array.isArray(action)) action.forEach(walk)
+    else if (action !== null && typeof action === 'object') {
+      if ('token' in action) walk(action.token)
+      if ('cases' in action && action.cases !== null && typeof action.cases === 'object') {
+        Object.values(action.cases).forEach(walk)
+      }
+    }
+  }
+  for (const lang of [gcode.language, klipper.language, moonraker.language, log]) {
+    for (const rules of Object.values(lang.tokenizer)) {
+      for (const rule of rules) if (Array.isArray(rule)) walk(rule[1])
+    }
+  }
+  return [...out].sort()
+}
+
+// Monaco matches a theme rule to a token by dot-separated prefix
+const covers = (key: string, token: string) => token === key || token.startsWith(key + '.')
+
 describe('EDITOR_SCOPES', () => {
   it('has VS Code scopes for every token the built-in themes colour', () => {
-    const tokens = [...new Set([...darkRules, ...lightRules].map(r => r.token))].sort()
+    const tokens = [...new Set([...darkRules, ...lightRules].map(r => r.token))]
 
-    expect(Object.keys(EDITOR_SCOPES).sort()).toEqual(tokens)
+    expect(tokens.filter(t => !(t in EDITOR_SCOPES))).toEqual([])
+  })
+
+  it('covers every token the tokenizers emit, so an import can colour it', () => {
+    // `$1` is filled in at runtime; whitespace, invalid text and actions need no colour
+    const tokens = emittedTokens()
+      .map(t => t.replace(/\.\$\d+$/, ''))
+      .filter(t => !['', 'white', 'invalid'].includes(t) && !t.startsWith('@'))
+
+    expect(tokens.filter(t => !Object.keys(EDITOR_SCOPES).some(k => covers(k, t)))).toEqual([])
   })
 })
 
@@ -119,6 +156,29 @@ describe('vscodeToEditorTheme', () => {
     expect(EDITOR_SCOPES['variable.name'][0]).toBe('support.type.property-name')
     expect(rule(both.rules, 'variable.name')?.foreground).toBe('333333')
     expect(rule(onlyLast.rules, 'variable.name')?.foreground).toBe('444444')
+  })
+
+  it('adds a rule for a token with no built-in rule when the theme colours it', () => {
+    const { rules } = vscodeToEditorTheme(
+      withTokens([
+        { scope: 'entity.name.section', settings: { foreground: '#ffff00', fontStyle: 'bold' } },
+        { scope: 'support.type.property-name', settings: { foreground: '#00ffff' } },
+        { scope: 'comment', settings: { foreground: '#ff00ff' } }
+      ]),
+      'dark'
+    )
+    const tokens = rules.map(r => r.token)
+
+    expect(new Set(tokens).size).toBe(tokens.length)
+
+    expect(rule(rules, 'type.identifier')).toEqual({
+      token: 'type.identifier',
+      foreground: 'ffff00',
+      fontStyle: 'bold'
+    })
+    expect(rule(rules, 'keyword')).toEqual({ token: 'keyword', foreground: '00ffff' })
+    expect(rule(rules, 'separator')).toBeUndefined()
+    expect(rules.slice(0, darkRules.length).map(r => r.token)).toEqual(darkRules.map(r => r.token))
   })
 
   it('keeps the built-in rule of a token the theme does not colour', () => {
