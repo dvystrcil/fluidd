@@ -983,6 +983,27 @@ app:
         only, and no official association with or endorsement by the brands is implied.
       warn_on_cpu_throttled: CPU throttling can cause prints to fail
       warn_on_stepper_driver_overheating: Trinamic drivers only
+    vscode_theme:
+      choose_file: Choose file
+      custom_css_warning: >-
+        .fluidd-theme/custom.css holds a theme-guide block. Its rules win over an
+        imported theme: remove the block to see the imported theme.
+      dialog_title: Import VS Code theme
+      file: Theme file
+      file_hint: A theme .json or .jsonc file, or an extension .vsix file
+      hint: Colours, charts and the file editor from a VS Code colour theme
+      import: Import
+      label: VS Code theme
+      paste: Or paste the theme JSON here
+      preview: Preview
+      read_failed: 'Cannot read this theme: %{error}'
+      remove: Remove
+      sample_button: Home
+      sample_link: Link
+      sample_text: Extruder 210 / 210 °C
+      type_dark: Dark theme
+      type_light: Light theme
+      vsix_theme: Theme in this extension
   socket:
     msg:
       connecting: Connecting to Moonraker...
