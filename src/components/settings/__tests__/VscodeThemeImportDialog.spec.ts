@@ -87,6 +87,7 @@ describe('VscodeThemeImportDialog', () => {
 
   afterEach(() => {
     wrapper.destroy()
+    vi.unstubAllGlobals()
   })
 
   it('cannot import before a theme is read', () => {
@@ -159,5 +160,80 @@ describe('VscodeThemeImportDialog', () => {
 
     expect(text()).toContain('not a .vsix')
     expect(importButton()?.disabled).toBe(true)
+  })
+
+  describe('Open VSX link', () => {
+    const META = 'https://open-vsx.org/api/acme/ember-theme/latest'
+    const DL = 'https://open-vsx.org/api/acme/ember-theme/2.0.0/file/x.vsix'
+
+    const serve = (download = DL) => {
+      const calls: string[] = []
+      vi.stubGlobal('fetch', async (url: string) => {
+        calls.push(url)
+        const body =
+          url === META
+            ? new TextEncoder().encode(
+                JSON.stringify({ version: '2.0.0', license: 'MIT', files: { download } })
+              )
+            : twoThemes()
+        return { ok: true, status: 200, url, body: new Response(body.slice()).body }
+      })
+      return calls
+    }
+
+    const load = async (value: string) => {
+      const field = dialog()?.querySelector<HTMLInputElement>('.vscode-theme-import__link input')
+      if (!field) throw new Error('no link field')
+      field.value = value
+      field.dispatchEvent(new Event('input'))
+      await settle()
+      const button = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+        b => b.textContent?.trim() === 'Load'
+      )
+      if (!button) throw new Error('no Load button')
+      button.click()
+      await settle()
+    }
+
+    it('downloads the extension and selects the theme a vscodethemes.com link names', async () => {
+      const calls = serve()
+
+      await load('https://vscodethemes.com/e/acme.ember-theme/sparse-light')
+
+      expect(calls).toEqual([META, DL])
+      expect(text()).toContain('Theme in this extension')
+      expect(text()).toContain('acme.ember-theme 2.0.0, licence MIT')
+      const expected = importVscodeTheme(await loadVsixTheme(twoThemes(), 1))
+      expect(text()).toContain(expected.name)
+      expect(importButton()?.disabled).toBe(false)
+    })
+
+    it('asks which theme when the link names none', async () => {
+      serve()
+
+      await load('acme.ember-theme')
+
+      expect(text()).toContain('Theme in this extension')
+      expect(importButton()?.disabled).toBe(true)
+    })
+
+    it('shows why a link is refused, without fetching', async () => {
+      const calls = serve()
+
+      await load('https://evil.example/extension/acme/ember-theme')
+
+      expect(calls).toEqual([])
+      expect(text()).toContain('Cannot read this theme: not a vscodethemes.com')
+      expect(importButton()?.disabled).toBe(true)
+    })
+
+    it('refuses a download on a host that is not Open VSX', async () => {
+      const calls = serve('https://evil.example/x.vsix')
+
+      await load('acme.ember-theme')
+
+      expect(calls).toEqual([META])
+      expect(text()).toContain('host not allowed')
+    })
   })
 })
