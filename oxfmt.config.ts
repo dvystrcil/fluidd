@@ -14,6 +14,8 @@ export default defineConfig({
     'components.d.ts',
     'CHANGELOG.md',
     'pnpm-lock.yaml',
+    // Test inputs kept byte-for-byte (CRLF, comments, trailing commas)
+    'src/**/__tests__/fixtures/**',
     // Linted by markdownlint, with its own conventions
     'docs/**',
     '**/*.md'
