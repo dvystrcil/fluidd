@@ -8,7 +8,9 @@ Read before touching `src/monaco/`, `src/components/widgets/filesystem/setupMona
   `'embedded'` is spliced into `klipper-config` values (Jinja caveats are commented there)
 - `klipper-config` treats options whose name **ends in** `gcode` as G-code templates —
   `gcode_id`, `gcode_x_offset` merely start with it and stay plain
-- Any new Jinja token type needs a colour in **both** editor themes in `setupMonaco.ts`
+- Any new token type needs a colour in **both** editor themes in `src/monaco/editor-themes.ts`,
+  and VS Code scopes in `EDITOR_SCOPES` (`src/util/vscode-theme/editor.ts`) so an imported VS Code
+  theme can colour it; a spec fails until both agree
 - CodeLens, document symbol and folding providers each run in their own Web Worker
 - Tokenizer specs live in `src/monaco/language/__tests__/` and use `tokenize-helper.ts`
   (`registerLanguage`, `tokenizeLines`, `tokenBuilder`)
