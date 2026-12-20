@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.39.0-vscode-rc.1](https://github.com/dvystrcil/fluidd/compare/v1.39.0...v1.39.0-vscode-rc.1) (2026-12-19)
+
+Pre-release of the dvystrcil/fluidd fork, for testing: Fluidd 1.39.0 plus a built-in VS Code theme import. Not a fluidd-core release.
+
+### Features
+
+* import a VS Code colour theme from a .json file, pasted JSON or an extension .vsix ([#2](https://github.com/dvystrcil/fluidd/pull/2))
+* import a VS Code theme by Open VSX link ([#3](https://github.com/dvystrcil/fluidd/pull/3))
+* imported theme wins over theme-guide CSS ([#4](https://github.com/dvystrcil/fluidd/pull/4))
+* fork builds name the fork in release_info.json, so Moonraker updates from the fork ([#6](https://github.com/dvystrcil/fluidd/pull/6))
+
+### Bug Fixes
+
+* link vscodethemes.com in the import hint ([#5](https://github.com/dvystrcil/fluidd/pull/5))
+
 ## [1.39.0](https://github.com/fluidd-core/fluidd/compare/v1.38.2...v1.39.0) (2026-12-19)
 
 ### Features
