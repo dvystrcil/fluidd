@@ -88,11 +88,13 @@ export default class BedMeshChart extends Mixins(BrowserMixin) {
     // the given series in our initial options.
     const darkMode: boolean = this.$typedState.config.uiSettings.theme.isDark
 
-    const fontColor = darkMode ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)'
+    const colors = this.$typedGetters['charts/getChartColors']
+
+    const fontColor = colors.font
     const fontSize = this.isMobileViewport ? 14 : 16
-    const labelBackground = darkMode ? 'rgba(10,10,10,0.90)' : 'rgba(255,255,255,0.90)'
+    const labelBackground = colors.labelBackground
     const opacity = 0.1
-    const lineColor = darkMode ? '#ffffff' : '#000000'
+    const lineColor = colors.line
     const visualMap = {
       itemWidth: this.isMobileViewport ? 15 : 25,
       itemHeight: this.isMobileViewport ? 140 : 280
