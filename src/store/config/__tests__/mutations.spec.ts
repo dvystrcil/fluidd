@@ -23,7 +23,8 @@ const imported: VscodeThemeConfig = {
     error: '#ff5252'
   },
   editorRules: [{ token: 'comment', foreground: '808080' }],
-  editorColors: { 'editor.background': '#101010' }
+  editorColors: { 'editor.background': '#101010' },
+  restore: { color: '#2196F3', isDark: true }
 }
 
 describe('setInitUiSettings: theme.vscode', () => {

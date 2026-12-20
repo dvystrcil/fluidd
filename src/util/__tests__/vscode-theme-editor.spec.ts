@@ -212,7 +212,8 @@ describe('monacoTheme', () => {
     type: 'light' as const,
     roles: {} as VscodeThemeConfig['roles'],
     editorRules: [{ token: 'comment', foreground: 'ff0000' }],
-    editorColors: { 'editor.background': '#fafafa' }
+    editorColors: { 'editor.background': '#fafafa' },
+    restore: { color: '#2196F3', isDark: true }
   }
 
   it.each([
