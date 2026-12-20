@@ -177,13 +177,18 @@ export interface ThemeConfig {
   vscode: VscodeThemeConfig | null
 }
 
-// An imported VS Code colour theme, as converted (the raw theme is not kept)
-export interface VscodeThemeConfig {
+// A VS Code colour theme, as converted (the raw theme is not kept)
+export interface ImportedVscodeTheme {
   name: string
   type: ThemeType
   roles: Roles
   editorRules: editor.ITokenThemeRule[]
   editorColors: editor.IColors
+}
+
+// The imported VS Code theme, with the primary colour and dark mode to restore on removal
+export interface VscodeThemeConfig extends ImportedVscodeTheme {
+  restore: Pick<ThemeConfig, 'color' | 'isDark'>
 }
 
 // Config defined in host

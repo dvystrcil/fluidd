@@ -1,12 +1,18 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { ThemeConfig } from '@/store/config/types'
+import type { ThemeConfig, VscodeThemeConfig } from '@/store/config/types'
 import { importVscodeTheme } from '../vscode-theme'
 import { chartColors } from '../vscode-theme/charts'
 
 const fixture = (name: string) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/vscode-theme/${name}`, import.meta.url)), 'utf8')
+
+// An import as saved, with the values to restore on removal
+const imported = (src: string): VscodeThemeConfig => ({
+  ...importVscodeTheme(src),
+  restore: { color: '#2196F3', isDark: true }
+})
 
 const fluidd: ThemeConfig = {
   color: '#2196F3',
@@ -42,7 +48,7 @@ describe('chartColors', () => {
   it.each(['full-dark.jsonc', 'sparse-light.json', 'edge-hc-light.jsonc', 'no-colors.json'])(
     'takes every colour from the roles of %s, not from dark/light',
     name => {
-      const vscode = importVscodeTheme(fixture(name))
+      const vscode = imported(fixture(name))
       const { roles } = vscode
       // isDark set the other way: the imported theme, not the flag, decides
       const out = chartColors({ ...fluidd, isDark: vscode.type !== 'dark', vscode })
@@ -63,7 +69,7 @@ describe('chartColors', () => {
   )
 
   it('holds only colours the roles module wrote, for a hostile theme', () => {
-    const vscode = importVscodeTheme(fixture('hostile.json'))
+    const vscode = imported(fixture('hostile.json'))
     const out = chartColors({ ...fluidd, vscode })
 
     for (const v of Object.values(out)) {

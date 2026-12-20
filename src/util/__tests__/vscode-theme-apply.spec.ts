@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type { ThemeConfig } from '@/store/config/types'
+import type { ThemeConfig, VscodeThemeConfig } from '@/store/config/types'
 import { importVscodeTheme } from '../vscode-theme'
 import {
   THEME_STYLE_ID,
@@ -12,6 +12,12 @@ import {
 
 const fixture = (name: string) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/vscode-theme/${name}`, import.meta.url)), 'utf8')
+
+// An import as saved, with the values to restore on removal
+const imported = (src: string): VscodeThemeConfig => ({
+  ...importVscodeTheme(src),
+  restore: { color: '#2196F3', isDark: true }
+})
 
 const fluidd: ThemeConfig = {
   color: '#2196F3',
@@ -87,7 +93,7 @@ describe('runtimeTheme', () => {
   it.each(['full-dark.jsonc', 'sparse-light.json'])(
     'sets every slot from the roles of %s, on the theme of its type',
     name => {
-      const vscode = importVscodeTheme(fixture(name))
+      const vscode = imported(fixture(name))
       const out = runtimeTheme({ ...fluidd, isDark: vscode.type !== 'dark', vscode }, defaults)
 
       expect(out.dark).toBe(vscode.type === 'dark')
@@ -100,7 +106,7 @@ describe('runtimeTheme', () => {
 
   it('leaves the defaults it is given unchanged, so removing the import restores them', () => {
     const before = JSON.parse(JSON.stringify(defaults))
-    const vscode = importVscodeTheme(fixture('full-dark.jsonc'))
+    const vscode = imported(fixture('full-dark.jsonc'))
 
     runtimeTheme({ ...fluidd, vscode }, defaults).slots.primary = '#000000'
 
@@ -115,7 +121,7 @@ describe('themeStyle', () => {
   })
 
   it('colours background, cards and text from the roles, scoped to the theme type', () => {
-    const vscode = importVscodeTheme(fixture('full-dark.jsonc'))
+    const vscode = imported(fixture('full-dark.jsonc'))
     const css = themeStyle(vscode)
     const { bg, fg, hover } = vscode.roles
 
@@ -131,7 +137,7 @@ describe('themeStyle', () => {
   })
 
   it('writes only colours the roles module made, so a theme cannot inject CSS', () => {
-    const vscode = importVscodeTheme(fixture('hostile.json'))
+    const vscode = imported(fixture('hostile.json'))
     const css = themeStyle(vscode)
 
     for (const m of css.matchAll(/: ([^;{}\s]+)(?: !important)?;/g)) {
