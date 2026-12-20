@@ -1,6 +1,7 @@
 // theme-guide writes its Fluidd target as a marked block in .fluidd-theme/custom.css
-// (themeguide/targets/fluidd.py). Its `!important` rules win over an imported theme, so
-// Settings → Theme warns when one is there.
+// (themeguide/targets/fluidd.py). An imported theme takes over the block's colour variables
+// (apply.ts), but the block's glass and layout settings still apply, so Settings → Theme
+// says so when one is there.
 
 export const THEME_GUIDE_START = '/* theme-guide:start */'
 

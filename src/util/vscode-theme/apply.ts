@@ -1,5 +1,6 @@
 import { TinyColor } from '@ctrl/tinycolor'
 import type { ThemeConfig, VscodeThemeConfig } from '@/store/config/types'
+import { ROLES } from './roles'
 import type { Role, ThemeType } from './roles'
 
 /** Vuetify theme slot -> theme-guide role. theme-guide's table (themeguide/targets/fluidd.py). */
@@ -56,11 +57,36 @@ export const themeStyle = (vscode: VscodeThemeConfig | null): string => {
   const scope = `.theme--${vscode.type}`
 
   return [
+    themeGuideVariables(vscode.roles),
     `${scope}.v-application { color: ${fg}; }`,
-    `${scope}.v-application .v-main { background-color: ${bg} !important; }`,
-    `${scope}.v-card { background-color: ${bg} !important; color: ${fg}; }`,
+    // :where() makes these less specific than theme-guide's glass rules, so the block's glass
+    // wins whichever stylesheet loads last; !important still beats Vuetify's own colours
+    `:where(${scope}.v-application) .v-main { background-color: ${bg} !important; }`,
+    `:where(${scope}).v-card { background-color: ${bg} !important; color: ${fg}; }`,
     `${scope}.v-data-table > .v-data-table__wrapper > table > tbody > tr:hover:not(.v-data-table__expanded__content) { background: ${hover} !important; }`
   ].join('\n')
+}
+
+const rgb = (hex: string) => {
+  const { r, g, b } = new TinyColor(hex).toRgb()
+  return `${r} ${g} ${b}`
+}
+
+/**
+ * theme-guide's block in .fluidd-theme/custom.css sets its colours as variables on :root,
+ * with !important: its --tg-<role> variables, --tg-bg-rgb/--tg-chrome-rgb for the glass,
+ * and the Vuetify slots. The import wins (owner, 2026-12-19): the same variables, from the
+ * imported roles, on html:root, which is more specific than :root. The block's rules then
+ * draw in the imported colours, and its glass and layout settings still work.
+ */
+const themeGuideVariables = (roles: VscodeThemeConfig['roles']): string => {
+  const decls = [
+    ...ROLES.map(role => `--tg-${role.replace('_', '-')}: ${roles[role]}`),
+    `--tg-bg-rgb: ${rgb(roles.bg)}`,
+    `--tg-chrome-rgb: ${rgb(roles.chrome)}`,
+    ...Object.entries(VUETIFY_SLOTS).map(([slot, role]) => `--v-${slot}-base: ${roles[role]}`)
+  ]
+  return `html:root { ${decls.map(d => `${d} !important;`).join(' ')} }`
 }
 
 export const THEME_STYLE_ID = 'fluidd-vscode-theme'

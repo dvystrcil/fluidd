@@ -92,12 +92,12 @@
       </app-setting>
 
       <v-alert
-        v-if="customCssHasThemeGuideBlock"
-        type="warning"
+        v-if="vscodeTheme && customCssHasThemeGuideBlock"
+        type="info"
         text
         class="mx-4"
       >
-        {{ $t('app.setting.vscode_theme.custom_css_warning') }}
+        {{ $t('app.setting.vscode_theme.custom_css_note') }}
       </v-alert>
 
       <v-divider />
@@ -156,7 +156,7 @@ export default class ThemeSettings extends Mixins(StateMixin, FilesMixin, Browse
     return this.$typedGetters['config/getCustomThemeFile']('custom', ['.css'])
   }
 
-  // A theme-guide block's !important rules win over an imported theme (decision 4)
+  // An imported theme takes over a theme-guide block's colours, not its glass or layout
   @Watch('customStyleSheet', { immediate: true })
   async onCustomStyleSheet(value: string | undefined) {
     this.customCssHasThemeGuideBlock = false

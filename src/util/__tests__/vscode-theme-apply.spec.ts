@@ -9,6 +9,7 @@ import {
   setThemeStyle,
   themeStyle
 } from '../vscode-theme/apply'
+import { ROLES } from '../vscode-theme/roles'
 
 const fixture = (name: string) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/vscode-theme/${name}`, import.meta.url)), 'utf8')
@@ -127,13 +128,41 @@ describe('themeStyle', () => {
 
     expect(css).toContain(`.theme--dark.v-application { color: ${fg}; }`)
     expect(css).toContain(
-      `.theme--dark.v-application .v-main { background-color: ${bg} !important; }`
+      `:where(.theme--dark.v-application) .v-main { background-color: ${bg} !important; }`
     )
     expect(css).toContain(
-      `.theme--dark.v-card { background-color: ${bg} !important; color: ${fg}; }`
+      `:where(.theme--dark).v-card { background-color: ${bg} !important; color: ${fg}; }`
     )
     expect(css).toContain(`background: ${hover} !important;`)
     expect(css).not.toContain('.theme--light')
+  })
+
+  // theme-guide's block in custom.css sets these on :root with !important (decision 4,
+  // reversed by the owner 2026-12-19: the import wins). html:root is more specific.
+  it('redefines every theme-guide variable on html:root, so the import beats its block', () => {
+    const vscode = imported(fixture('full-dark.jsonc'))
+    const css = themeStyle(vscode)
+    const rule = /html:root \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    const decl = (name: string) => new RegExp(`${name}: ([^;]+) !important;`).exec(rule)?.[1]
+
+    for (const role of ROLES) {
+      expect(decl(`--tg-${role.replace('_', '-')}`)).toBe(vscode.roles[role])
+    }
+    for (const [slot, role] of Object.entries(VUETIFY_SLOTS)) {
+      expect(decl(`--v-${slot}-base`)).toBe(vscode.roles[role])
+    }
+    const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ')
+    expect(decl('--tg-bg-rgb')).toBe(rgb(vscode.roles.bg))
+    expect(decl('--tg-chrome-rgb')).toBe(rgb(vscode.roles.chrome))
+  })
+
+  it('takes over every variable a theme-guide block sets, and no others', () => {
+    const block = fixture('theme-guide-block.css')
+    const set = (css: string) => new Set([...css.matchAll(/(--(?:tg|v)-[\w-]+):/g)].map(m => m[1]))
+    const knobs = new Set(['--tg-glass-alpha', '--tg-blur', '--tg-radius'])
+
+    const fromBlock = [...set(block)].filter(v => !knobs.has(v)).sort()
+    expect([...set(themeStyle(imported(fixture('full-dark.jsonc'))))].sort()).toEqual(fromBlock)
   })
 
   it('writes only colours the roles module made, so a theme cannot inject CSS', () => {
@@ -142,6 +171,9 @@ describe('themeStyle', () => {
 
     for (const m of css.matchAll(/: ([^;{}\s]+)(?: !important)?;/g)) {
       expect(m[1]).toMatch(/^#[0-9a-f]{6}$/)
+    }
+    for (const m of css.matchAll(/-rgb: ([^;]+) !important;/g)) {
+      expect(m[1]).toMatch(/^\d{1,3} \d{1,3} \d{1,3}$/)
     }
     expect(css).not.toMatch(/url\(|@import|<\/style/i)
     expect(css).not.toContain('Hostile')
