@@ -1,3 +1,5 @@
+import type { editor } from 'monaco-editor/editor/editor.api'
+import type { Roles, ThemeType } from '@/util/vscode-theme/roles'
 import type { FileFilterType } from '../files/types'
 import type { ColorMode } from '../gcodePreview/types'
 
@@ -172,6 +174,21 @@ export interface ThemeConfig {
   isDark: boolean
   logo: ThemeLogo
   backgroundLogo: boolean
+  vscode: VscodeThemeConfig | null
+}
+
+// A VS Code colour theme, as converted (the raw theme is not kept)
+export interface ImportedVscodeTheme {
+  name: string
+  type: ThemeType
+  roles: Roles
+  editorRules: editor.ITokenThemeRule[]
+  editorColors: editor.IColors
+}
+
+// The imported VS Code theme, with the primary colour and dark mode to restore on removal
+export interface VscodeThemeConfig extends ImportedVscodeTheme {
+  restore: Pick<ThemeConfig, 'color' | 'isDark'>
 }
 
 // Config defined in host

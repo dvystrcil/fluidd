@@ -20,7 +20,8 @@ import type * as Monaco from 'monaco-editor/editor/editor.api'
 import { markRaw } from 'vue'
 import { Component, Prop, Ref, Mixins, Watch } from 'vue-property-decorator'
 import BrowserMixin from '@/mixins/browser'
-import type { RestoreViewState } from '@/store/config/types'
+import type { RestoreViewState, VscodeThemeConfig } from '@/store/config/types'
+import { monacoTheme } from '@/util/vscode-theme/editor'
 let monaco: typeof Monaco // dynamically imported
 
 @Component({})
@@ -62,9 +63,27 @@ export default class FileEditor extends Mixins(BrowserMixin) {
     }
   }
 
+  @Watch('vscodeTheme')
+  @Watch('$vuetify.theme.dark')
+  onThemeChange() {
+    if (monaco) this.applyTheme()
+  }
+
   @Watch('canSaveAndRestart')
   onCanSaveAndRestartChange(value: boolean) {
     this.canSaveAndRestartKey?.set(value)
+  }
+
+  get vscodeTheme(): VscodeThemeConfig | null {
+    return this.$typedState.config.uiSettings.theme.vscode
+  }
+
+  // An imported VS Code theme, else the built-in theme for dark or light.
+  applyTheme() {
+    const { name, data } = monacoTheme(this.vscodeTheme, this.$vuetify.theme.dark)
+
+    if (data) monaco.editor.defineTheme(name, data)
+    monaco.editor.setTheme(name)
   }
 
   get pathFilename(): string {
@@ -100,12 +119,7 @@ export default class FileEditor extends Mixins(BrowserMixin) {
       monaco = await promise
     }
 
-    // Set the correct theme.
-    if (this.$vuetify.theme.dark) {
-      monaco.editor.setTheme('dark-converted')
-    } else {
-      monaco.editor.setTheme('light-converted')
-    }
+    this.applyTheme()
 
     // Create an editor instance.
     this.editor = markRaw(
