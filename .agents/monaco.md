@@ -11,6 +11,8 @@ Read before touching `src/monaco/`, `src/components/widgets/filesystem/setupMona
 - Any new token type needs a colour in **both** editor themes in `src/monaco/editor-themes.ts`,
   and VS Code scopes in `EDITOR_SCOPES` (`src/util/vscode-theme/editor.ts`) so an imported VS Code
   theme can colour it; a spec fails until both agree
+- `FileEditor.vue` picks the editor theme with `monacoTheme()` (`util/vscode-theme/editor.ts`): an
+  imported VS Code theme is defined as `vscode-imported`, else `dark-converted` / `light-converted`
 - CodeLens, document symbol and folding providers each run in their own Web Worker
 - Tokenizer specs live in `src/monaco/language/__tests__/` and use `tokenize-helper.ts`
   (`registerLanguage`, `tokenizeLines`, `tokenBuilder`)

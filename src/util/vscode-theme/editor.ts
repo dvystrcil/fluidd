@@ -1,5 +1,6 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { darkColors, darkRules, lightColors, lightRules } from '@/monaco/editor-themes'
+import type { VscodeThemeConfig } from '@/store/config/types'
 import { over, parseColor } from './roles'
 import type { ThemeType, VscodeTheme } from './roles'
 
@@ -162,5 +163,30 @@ export const vscodeToEditorTheme = (t: VscodeTheme, type: ThemeType): EditorThem
   return {
     rules,
     colors: Object.keys(colors).length > 0 ? colors : { ...builtinColors }
+  }
+}
+
+/** The Monaco theme name an imported VS Code theme is defined under. */
+export const IMPORTED_EDITOR_THEME = 'vscode-imported'
+
+/**
+ * The Monaco theme for the editor: the imported VS Code theme when there is one, with the
+ * data to define it under, else the built-in theme for dark or light (defined in
+ * setupMonaco.ts). The imported rules already start from the built-in ones.
+ */
+export const monacoTheme = (
+  vscode: VscodeThemeConfig | null,
+  isDark: boolean
+): { name: string; data: editor.IStandaloneThemeData | null } => {
+  if (!vscode) return { name: isDark ? 'dark-converted' : 'light-converted', data: null }
+
+  return {
+    name: IMPORTED_EDITOR_THEME,
+    data: {
+      base: vscode.type === 'dark' ? 'vs-dark' : 'vs',
+      inherit: true,
+      rules: vscode.editorRules,
+      colors: vscode.editorColors
+    }
   }
 }
