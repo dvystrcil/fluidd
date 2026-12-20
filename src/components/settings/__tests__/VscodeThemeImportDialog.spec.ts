@@ -162,6 +162,17 @@ describe('VscodeThemeImportDialog', () => {
     expect(importButton()?.disabled).toBe(true)
   })
 
+  it('links vscodethemes.com in the hint, opening a new tab', () => {
+    const link = [...(dialog()?.querySelectorAll<HTMLAnchorElement>('a') ?? [])].find(
+      a => a.textContent?.trim() === 'vscodethemes.com'
+    )
+
+    expect(link?.href).toBe('https://vscodethemes.com/')
+    expect(link?.target).toBe('_blank')
+    expect(link?.rel).toBe('noopener noreferrer')
+    expect(text()).toContain('the VS Code Marketplace or vscodethemes.com. The extension')
+  })
+
   describe('Open VSX link', () => {
     const META = 'https://open-vsx.org/api/acme/ember-theme/latest'
     const DL = 'https://open-vsx.org/api/acme/ember-theme/2.0.0/file/x.vsix'

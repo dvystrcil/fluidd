@@ -25,10 +25,23 @@
 
       <v-divider />
 
-      <app-setting
-        :title="$t('app.setting.vscode_theme.openvsx')"
-        :sub-title="$t('app.setting.vscode_theme.openvsx_hint')"
-      />
+      <app-setting :title="$t('app.setting.vscode_theme.openvsx')">
+        <template #sub-title>
+          <i18n
+            path="app.setting.vscode_theme.openvsx_hint"
+            tag="span"
+          >
+            <template #site>
+              <a
+                href="https://vscodethemes.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                >vscodethemes.com</a
+              >
+            </template>
+          </i18n>
+        </template>
+      </app-setting>
 
       <div class="vscode-theme-import__link d-flex align-center px-4 pb-4">
         <v-text-field
