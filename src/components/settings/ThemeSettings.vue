@@ -19,6 +19,7 @@
         </template>
         <v-select
           v-model="themePreset"
+          :disabled="!!vscodeTheme"
           filled
           dense
           single-line
@@ -38,6 +39,7 @@
           small
           color="primary"
           class="mr-2"
+          :disabled="!!vscodeTheme"
           @click="handleReset"
         >
           {{ $t('app.setting.btn.reset') }}
@@ -47,6 +49,7 @@
           v-if="theme"
           v-model="themeColor"
           :title="$t('app.setting.btn.select_theme')"
+          :disabled="!!vscodeTheme"
         />
       </app-setting>
 
@@ -55,10 +58,47 @@
       <app-setting :title="$t('app.setting.label.dark_mode')">
         <v-switch
           v-model="isDark"
+          :disabled="!!vscodeTheme"
           hide-details
           @click.native.stop
         />
       </app-setting>
+
+      <v-divider />
+
+      <app-setting
+        :title="$t('app.setting.vscode_theme.label')"
+        :sub-title="vscodeTheme ? vscodeTheme.name : $t('app.setting.vscode_theme.hint')"
+      >
+        <app-btn
+          v-if="vscodeTheme"
+          outlined
+          small
+          color="primary"
+          class="mr-2"
+          @click="handleRemoveVscodeTheme"
+        >
+          {{ $t('app.setting.vscode_theme.remove') }}
+        </app-btn>
+
+        <app-btn
+          outlined
+          small
+          color="primary"
+          @click="importDialogOpen = true"
+        >
+          {{ $t('app.setting.vscode_theme.import') }}
+        </app-btn>
+      </app-setting>
+
+      <v-alert
+        v-if="customCssHasThemeGuideBlock"
+        type="warning"
+        text
+        class="mx-4"
+      >
+        {{ $t('app.setting.vscode_theme.custom_css_warning') }}
+      </v-alert>
 
       <v-divider />
 
@@ -70,21 +110,77 @@
         />
       </app-setting>
     </v-card>
+
+    <vscode-theme-import-dialog
+      v-if="importDialogOpen"
+      v-model="importDialogOpen"
+      :accept="isIOS ? undefined : '.json,.jsonc,.vsix'"
+      @save="handleImportVscodeTheme"
+    />
   </div>
 </template>
 
 <script lang="ts">
-import { Component, Mixins } from 'vue-property-decorator'
+import { consola } from 'consola'
+import { Component, Mixins, Watch } from 'vue-property-decorator'
+import BrowserMixin from '@/mixins/browser'
+import FilesMixin from '@/mixins/files'
 import StateMixin from '@/mixins/state'
-import type { ThemePreset, ThemeConfig } from '@/store/config/types'
+import type {
+  ImportedVscodeTheme,
+  ThemePreset,
+  ThemeConfig,
+  VscodeThemeConfig
+} from '@/store/config/types'
+import { themeWithImport, themeWithoutImport } from '@/util/vscode-theme'
+import { hasThemeGuideBlock } from '@/util/vscode-theme/custom-css'
 import ThemePicker from '../ui/AppColorPicker.vue'
+import VscodeThemeImportDialog from './VscodeThemeImportDialog.vue'
 
 @Component({
   components: {
-    ThemePicker
+    ThemePicker,
+    VscodeThemeImportDialog
   }
 })
-export default class ThemeSettings extends Mixins(StateMixin) {
+export default class ThemeSettings extends Mixins(StateMixin, FilesMixin, BrowserMixin) {
+  importDialogOpen = false
+
+  customCssHasThemeGuideBlock = false
+
+  get vscodeTheme(): VscodeThemeConfig | null {
+    return this.theme.vscode
+  }
+
+  get customStyleSheet(): string | undefined {
+    return this.$typedGetters['config/getCustomThemeFile']('custom', ['.css'])
+  }
+
+  // A theme-guide block's !important rules win over an imported theme (decision 4)
+  @Watch('customStyleSheet', { immediate: true })
+  async onCustomStyleSheet(value: string | undefined) {
+    this.customCssHasThemeGuideBlock = false
+    if (!value) return
+
+    try {
+      const response = await fetch(await this.createFileUrlWithToken(value, 'config'), {
+        cache: 'no-store'
+      })
+
+      if (response.ok) this.customCssHasThemeGuideBlock = hasThemeGuideBlock(await response.text())
+    } catch (e) {
+      consola.debug('[ThemeSettings] reading custom.css failed', e)
+    }
+  }
+
+  handleImportVscodeTheme(imported: ImportedVscodeTheme) {
+    this.updateTheme(themeWithImport(this.theme, imported))
+  }
+
+  handleRemoveVscodeTheme() {
+    this.updateTheme(themeWithoutImport(this.theme))
+  }
+
   get theme(): ThemeConfig {
     return this.$typedState.config.uiSettings.theme
   }
