@@ -1,15 +1,26 @@
-// Reads a VS Code colour theme from its extension (.vsix), in the browser. A port of
-// theme-guide's web/vsix.js (the zip part; fetching from Open VSX is not here), with the
-// same defences:
-//   - a cap on every member while inflating (the zip header's size is not trusted);
+// Reads a VS Code colour theme from its extension (.vsix), in the browser, from a file or
+// from Open VSX. A port of theme-guide's web/vsix.js, with the same defences:
+//   - Open VSX only: https, and only its hosts, checked before each request and again on the
+//     final URL (fetch follows redirects);
+//   - a cap on every download, enforced while reading, and on every member while inflating
+//     (the zip header's size is not trusted);
 //   - only extension/package.json and the theme files it lists, plus their "include"
 //     chain, are read; member paths must stay inside extension/;
 //   - JSON(C) is parsed, nothing from the extension runs.
+// Open VSX answers with `access-control-allow-origin: *` for its API, the download redirect
+// and the .vsix, so the browser fetches it directly. The VS Code Marketplace is not used: its
+// terms of use limit downloads to Microsoft's own products. A Marketplace or vscodethemes.com
+// link is only read for the extension's name, which is then looked up on Open VSX.
 // Unlike theme-guide's page, the include chain's tokenColors are kept too, for the editor.
 import { stripJsonc } from './roles'
 import type { VscodeTheme } from './roles'
 
 export const MAX_FILE = 30 << 20
+export const MAX_API_JSON = 1 << 20
+export const ALLOWED_HOSTS: ReadonlySet<string> = new Set([
+  'open-vsx.org',
+  'openvsx.eclipsecontent.org'
+])
 export const MAX_MEMBER = 4 << 20
 export const MAX_INCLUDES = 8
 const MAX_ENTRIES = 10000
@@ -18,6 +29,24 @@ export class VsixError extends Error {}
 
 const fail = (msg: string): never => {
   throw new VsixError(msg)
+}
+
+/** The parts of fetch() and its Response that are used here. */
+export type FetchLike = (url: string) => Promise<Pick<Response, 'ok' | 'status' | 'url' | 'body'>>
+
+export interface ExtensionRef {
+  pub: string
+  ext: string
+  /** vscodethemes.com names one theme of the extension; its slugified label. */
+  slug: string | null
+}
+
+export interface OpenVsxImport {
+  vsix: Uint8Array
+  themes: VsixThemeEntry[]
+  version: string
+  license: string
+  page: string
 }
 
 export interface VsixThemeEntry {
@@ -229,4 +258,118 @@ export const loadVsixTheme = async (vsix: Uint8Array, index: number): Promise<Vs
   const type = ty === 'light' || ty === 'hc-light' ? 'light' : 'dark'
 
   return { name: String(top.name || t.label).slice(0, 200), type, colors, tokenColors }
+}
+
+// ---- Open VSX ------------------------------------------------------------------------
+
+// A publisher or extension name: a letter or digit, then up to 99 of [A-Za-z0-9_-]
+const NAME = '[^\\W_][\\w-]{0,99}'
+const ID = new RegExp(`^(${NAME})\\.(${NAME})$`)
+
+/**
+ * What the user typed: `publisher.extension`, or an https link to the extension on Open VSX,
+ * the VS Code Marketplace or vscodethemes.com.
+ */
+export const parseRef = (input: string): ExtensionRef => {
+  const s = String(input || '').trim()
+  let m = ID.exec(s)
+  if (m) return { pub: m[1], ext: m[2], slug: null }
+  let u: URL | null
+  try {
+    u = new URL(s)
+  } catch {
+    u = null
+  }
+  if (!u || u.protocol !== 'https:') return fail('give an https:// link or publisher.extension')
+  const host = u.hostname.toLowerCase()
+  if (host === 'vscodethemes.com' || host === 'www.vscodethemes.com') {
+    m = new RegExp(`^/e/(${NAME})\\.(${NAME})(?:/([a-z0-9-]{1,200}))?/?$`).exec(u.pathname)
+    if (m) return { pub: m[1], ext: m[2], slug: m[3] || null }
+  } else if (
+    host === 'marketplace.visualstudio.com' &&
+    u.pathname.replace(/\/+$/, '') === '/items'
+  ) {
+    m = ID.exec(u.searchParams.get('itemName') || '')
+    if (m) return { pub: m[1], ext: m[2], slug: null }
+  } else if (host === 'open-vsx.org' || host === 'www.open-vsx.org') {
+    m = new RegExp(`^/extension/(${NAME})/(${NAME})(?:/[\\w.-]*)?/?$`).exec(u.pathname)
+    if (m) return { pub: m[1], ext: m[2], slug: null }
+  }
+  return fail('not a vscodethemes.com, Marketplace or Open VSX extension link')
+}
+
+export const slugify = (label: string): string =>
+  String(label || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+/** The theme to select: the only one, the one the slug names, or null to ask. */
+export const preselect = (themes: VsixThemeEntry[], slug: string | null): number | null => {
+  if (themes.length === 1) return themes[0].index
+  if (!slug) return null
+  const exact = themes.find(t => slugify(t.label) === slug)
+  if (exact) return exact.index
+  const hits = themes.filter(t => slugify(t.label).startsWith(slug))
+  return hits.length === 1 ? hits[0].index : null
+}
+
+const checkHost = (url: string) => {
+  let u: URL | null
+  try {
+    u = new URL(url)
+  } catch {
+    u = null
+  }
+  if (!u) return fail(`bad URL ${url}`)
+  if (u.protocol !== 'https:' || !ALLOWED_HOSTS.has(u.hostname.toLowerCase())) {
+    fail(`host not allowed: ${u.protocol}//${u.hostname}`)
+  }
+}
+
+const get = async (url: string, limit: number, fetchFn: FetchLike) => {
+  checkHost(url)
+  const r = await fetchFn(url)
+  checkHost(r.url || url) // fetch follows redirects; where it ended must be allowed too
+  const read = () => {
+    const body = r.body
+    return body ? readCapped(body, limit, url) : fail(`${url}: empty response`)
+  }
+  return { r, read }
+}
+
+const fetchOpenVsx: FetchLike = url =>
+  fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+
+/** Downloads an extension from Open VSX and lists its colour themes. */
+export const importFromOpenVsx = async (
+  pub: string,
+  ext: string,
+  fetchFn: FetchLike = fetchOpenVsx
+): Promise<OpenVsxImport> => {
+  if (!ID.test(`${pub}.${ext}`)) fail('bad extension name')
+  const api = `https://open-vsx.org/api/${encodeURIComponent(pub)}/${encodeURIComponent(ext)}/latest`
+  const meta = await get(api, MAX_API_JSON, fetchFn)
+  if (meta.r.status === 404) fail(`${pub}.${ext} is not on Open VSX`)
+  if (!meta.r.ok) fail(`Open VSX: HTTP ${meta.r.status}`)
+  const bytes = await meta.read()
+  let info: unknown
+  try {
+    info = JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    fail('Open VSX: not JSON')
+  }
+  const files = isObject(info) && isObject(info.files) ? info.files : null
+  const dl = files?.download
+  if (!isObject(info) || typeof dl !== 'string') return fail(`${pub}.${ext} is not on Open VSX`)
+  const pkg = await get(dl, MAX_FILE, fetchFn)
+  if (!pkg.r.ok) fail(`download: HTTP ${pkg.r.status}`)
+  const vsix = await pkg.read()
+  return {
+    vsix,
+    themes: await listVsixThemes(vsix),
+    version: typeof info.version === 'string' ? info.version.slice(0, 50) : '',
+    license: typeof info.license === 'string' ? info.license.slice(0, 100) : '',
+    page: `https://open-vsx.org/extension/${pub}/${ext}`
+  }
 }

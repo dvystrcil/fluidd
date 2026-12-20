@@ -994,6 +994,14 @@ app:
       hint: Colours, charts and the file editor from a VS Code colour theme
       import: Import
       label: VS Code theme
+      load: Load
+      openvsx: Open VSX
+      openvsx_hint: >-
+        publisher.extension, or a link to the extension on Open VSX, the VS Code
+        Marketplace or vscodethemes.com. The extension is downloaded from Open VSX
+      openvsx_label: Extension or link
+      openvsx_licence: '%{name}, licence %{license}'
+      openvsx_source: From Open VSX
       paste: Or paste the theme JSON here
       preview: Preview
       read_failed: 'Cannot read this theme: %{error}'

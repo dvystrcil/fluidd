@@ -23,6 +23,50 @@
         </app-btn>
       </app-setting>
 
+      <v-divider />
+
+      <app-setting
+        :title="$t('app.setting.vscode_theme.openvsx')"
+        :sub-title="$t('app.setting.vscode_theme.openvsx_hint')"
+      />
+
+      <div class="vscode-theme-import__link d-flex align-center px-4 pb-4">
+        <v-text-field
+          v-model="link"
+          filled
+          dense
+          single-line
+          hide-details
+          spellcheck="false"
+          :label="$t('app.setting.vscode_theme.openvsx_label')"
+          @keydown.enter.prevent="handleLink"
+        />
+        <app-btn
+          outlined
+          small
+          color="primary"
+          class="ml-2"
+          :loading="linkLoading"
+          :disabled="!link.trim()"
+          @click="handleLink"
+        >
+          {{ $t('app.setting.vscode_theme.load') }}
+        </app-btn>
+      </div>
+
+      <app-setting
+        v-if="openVsx"
+        :title="$t('app.setting.vscode_theme.openvsx_source')"
+      >
+        <a
+          :href="openVsx.page"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="text-pre-wrap">{{ openVsxSummary }}</span>
+        </a>
+      </app-setting>
+
       <template v-if="vsixThemes.length > 1">
         <v-divider />
 
@@ -141,8 +185,23 @@ import type { ImportedVscodeTheme } from '@/store/config/types'
 import { importVscodeTheme } from '@/util/vscode-theme'
 import { ROLES } from '@/util/vscode-theme/roles'
 import type { Role } from '@/util/vscode-theme/roles'
-import { listVsixThemes, loadVsixTheme, MAX_FILE, VsixError } from '@/util/vscode-theme/vsix'
+import {
+  importFromOpenVsx,
+  listVsixThemes,
+  loadVsixTheme,
+  MAX_FILE,
+  parseRef,
+  preselect,
+  VsixError
+} from '@/util/vscode-theme/vsix'
 import type { VsixThemeEntry } from '@/util/vscode-theme/vsix'
+
+interface OpenVsxSource {
+  id: string
+  version: string
+  license: string
+  page: string
+}
 
 @Component({})
 export default class VscodeThemeImportDialog extends Vue {
@@ -164,9 +223,21 @@ export default class VscodeThemeImportDialog extends Vue {
   imported: ImportedVscodeTheme | null = null
   error = ''
   loading = false
+  link = ''
+  linkLoading = false
+  openVsx: OpenVsxSource | null = null
 
   get roleNames(): readonly Role[] {
     return ROLES
+  }
+
+  get openVsxSummary(): string {
+    if (!this.openVsx) return ''
+    const { id, version, license } = this.openVsx
+    const name = version ? `${id} ${version}` : id
+    return license
+      ? this.$t('app.setting.vscode_theme.openvsx_licence', { name, license }).toString()
+      : name
   }
 
   reset() {
@@ -175,6 +246,7 @@ export default class VscodeThemeImportDialog extends Vue {
     this.vsixIndex = null
     this.imported = null
     this.error = ''
+    this.openVsx = null
   }
 
   fail(e: unknown) {
@@ -190,6 +262,7 @@ export default class VscodeThemeImportDialog extends Vue {
 
     this.reset()
     this.pasted = ''
+    this.link = ''
     this.fileName = file.name
     this.loading = true
 
@@ -210,6 +283,34 @@ export default class VscodeThemeImportDialog extends Vue {
     }
   }
 
+  async handleLink() {
+    if (!this.link.trim() || this.linkLoading) return
+
+    this.reset()
+    this.pasted = ''
+    this.fileName = ''
+    this.linkLoading = true
+
+    try {
+      const ref = parseRef(this.link)
+      const got = await importFromOpenVsx(ref.pub, ref.ext)
+      this.vsix = got.vsix
+      this.vsixThemes = got.themes
+      this.openVsx = {
+        id: `${ref.pub}.${ref.ext}`,
+        version: got.version,
+        license: got.license,
+        page: got.page
+      }
+      const chosen = preselect(got.themes, ref.slug)
+      if (chosen !== null) await this.handleVsixTheme(chosen)
+    } catch (e) {
+      this.fail(e)
+    } finally {
+      this.linkLoading = false
+    }
+  }
+
   async handleVsixTheme(index: number) {
     if (!this.vsix) return
     this.vsixIndex = index
@@ -225,6 +326,7 @@ export default class VscodeThemeImportDialog extends Vue {
   handlePaste(text: string) {
     this.reset()
     this.fileName = ''
+    this.link = ''
     if (!text.trim()) return
 
     try {
