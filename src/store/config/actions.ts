@@ -1,10 +1,10 @@
-import { TinyColor } from '@ctrl/tinycolor'
 import type { ActionTree } from 'vuex'
 import { SocketActions } from '@/api/socketActions'
 import { Waits } from '@/globals'
 import { loadLocaleMessagesAsync } from '@/plugins/i18n'
 import vuetify, { loadVuetifyLocaleAsync } from '@/plugins/vuetify'
 import dbKey from '@/util/db-key'
+import { runtimeTheme, setThemeStyle, stringSlots, themeStyle } from '@/util/vscode-theme/apply'
 import type { FileFilterType } from '../files/types'
 import type { RootState } from '../types'
 import type {
@@ -17,6 +17,12 @@ import type {
   ThemeConfig,
   ConfiguredTableHeader
 } from './types'
+
+// Fluidd's own theme slots, before any imported VS Code theme changes them
+const builtinSlots = {
+  dark: stringSlots(vuetify.framework.theme.themes.dark),
+  light: stringSlots(vuetify.framework.theme.themes.light)
+}
 
 export const actions = {
   /**
@@ -45,13 +51,11 @@ export const actions = {
 
   async onThemeChange(_, payload: ThemeConfig) {
     const vuetifyTheme = vuetify.framework.theme
+    const { dark, slots } = runtimeTheme(payload, builtinSlots)
 
-    vuetifyTheme.dark = payload.isDark
-    vuetifyTheme.currentTheme.primary = payload.color
-    vuetifyTheme.currentTheme['primary-offset'] = new TinyColor(payload.color)
-      .desaturate(5)
-      .darken(10)
-      .toHexString()
+    vuetifyTheme.dark = dark
+    Object.assign(vuetifyTheme.currentTheme, slots)
+    setThemeStyle(themeStyle(payload.vscode))
     vuetifyTheme.themes.dark.logo = payload.logo.light
     vuetifyTheme.themes.light.logo = payload.logo.dark
   },
