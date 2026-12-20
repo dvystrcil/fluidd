@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { darkColors, darkRules, lightRules } from '@/monaco/editor-themes'
-import { EDITOR_SCOPES, vscodeToEditorTheme } from '../vscode-theme/editor'
+import type { VscodeThemeConfig } from '@/store/config/types'
+import {
+  EDITOR_SCOPES,
+  IMPORTED_EDITOR_THEME,
+  monacoTheme,
+  vscodeToEditorTheme
+} from '../vscode-theme/editor'
 
 const rule = (rules: editor.ITokenThemeRule[], token: string) => rules.find(r => r.token === token)
 
@@ -195,5 +203,45 @@ describe('vscodeToEditorTheme', () => {
 
   it('keeps the built-in editor colours when the theme sets none', () => {
     expect(vscodeToEditorTheme({ type: 'dark' }, 'dark').colors).toEqual(darkColors)
+  })
+})
+
+describe('monacoTheme', () => {
+  const imported = {
+    name: 'Test',
+    type: 'light' as const,
+    roles: {} as VscodeThemeConfig['roles'],
+    editorRules: [{ token: 'comment', foreground: 'ff0000' }],
+    editorColors: { 'editor.background': '#fafafa' }
+  }
+
+  it.each([
+    [true, 'dark-converted'],
+    [false, 'light-converted']
+  ])('picks the built-in theme with no import (dark: %s)', (isDark, name) => {
+    expect(monacoTheme(null, isDark)).toEqual({ name, data: null })
+  })
+
+  it('defines a theme from the imported rules and colours, on the base of its type', () => {
+    expect(monacoTheme(imported, true)).toEqual({
+      name: IMPORTED_EDITOR_THEME,
+      data: {
+        base: 'vs',
+        inherit: true,
+        rules: imported.editorRules,
+        colors: imported.editorColors
+      }
+    })
+    expect(monacoTheme({ ...imported, type: 'dark' }, false).data?.base).toBe('vs-dark')
+  })
+
+  it('is what FileEditor sets, with no theme names of its own', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../../components/widgets/filesystem/FileEditor.vue', import.meta.url)),
+      'utf8'
+    )
+
+    expect(src).toContain('monacoTheme(')
+    expect(src).not.toMatch(/['"](?:dark|light)-converted['"]/)
   })
 })
