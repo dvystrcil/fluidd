@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { BUILTIN, loadTheme, stripJsonc, vscodeToRoles } from '../vscode-theme/roles'
+import {
+  BUILTIN,
+  contrast,
+  loadTheme,
+  MIN_CONTRAST,
+  stripJsonc,
+  vscodeToRoles
+} from '../vscode-theme/roles'
 
 // Fixtures and expected values are copied from dvystrcil/theme-guide
 // (tests/fixtures, tests/test_roles.py), so both implementations prove the same thing.
@@ -128,7 +135,7 @@ describe('vscodeToRoles', () => {
     expect(name).not.toContain('<')
   })
 
-  // Output of theme-guide web/roles.js (parity-tested against the Python spec) at 4204273.
+  // Output of theme-guide web/roles.js (parity-tested against the Python spec) at 4fbbd7a.
   it('matches the reference for an hc-light theme with short hex, CRLF and padding', () => {
     const r = vscodeToRoles(fixture('edge-hc-light.jsonc'))
 
@@ -145,9 +152,9 @@ describe('vscodeToRoles', () => {
       link: '#c0392b',
       hover: '#efefef',
       control: '#dbdee0',
-      info: '#2196f3',
-      success: '#4caf50',
-      warning: '#fb8c00',
+      info: '#1989e9',
+      success: '#186a02',
+      warning: '#c27400',
       error: '#bb0000'
     })
   })
@@ -159,6 +166,30 @@ describe('vscodeToRoles', () => {
     expect(r.roles.bg).toBe(BUILTIN.dark.bg)
     expect(r.roles.surface2).toBe('#21211f')
     expect(r.roles.hover).toBe('#21392f')
+    expect(r.roles).toMatchObject({
+      info: '#3c89e5',
+      success: '#00c894',
+      warning: '#ff950b',
+      error: '#f44933'
+    })
+  })
+
+  it('gives the built-in light status colours to a light theme without any', () => {
+    expect(vscodeToRoles(fixture('sparse-light.json')).roles).toMatchObject({
+      info: '#1989e9',
+      success: '#186a02',
+      warning: '#c27400',
+      error: '#ce0b45'
+    })
+  })
+
+  // WCAG 2.2 SC 1.4.11, non-text contrast
+  it.each(['dark', 'light'] as const)('has %s status colours that reach 3:1 on bg', type => {
+    const { bg, info, success, warning, error } = BUILTIN[type]
+
+    for (const color of [info, success, warning, error]) {
+      expect(contrast(color, bg)).toBeGreaterThanOrEqual(MIN_CONTRAST)
+    }
   })
 
   it.each([

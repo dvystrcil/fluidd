@@ -48,7 +48,12 @@ type BaseRoles = Pick<
   'bg' | 'fg' | 'muted' | 'line' | 'accent' | 'info' | 'success' | 'warning' | 'error'
 >
 
-const STATUS = { info: '#2196f3', success: '#4caf50', warning: '#fb8c00', error: '#ff5252' }
+// Status colours differ per palette: each must reach 3:1 on its bg and stay apart from the other
+// three for colour-blind users (theme-guide's docs/roles.md, "Status colours").
+const STATUS = {
+  dark: { info: '#3c89e5', success: '#00c894', warning: '#ff950b', error: '#f44933' },
+  light: { info: '#1989e9', success: '#186a02', warning: '#c27400', error: '#ce0b45' }
+} satisfies Record<ThemeType, Pick<Roles, 'info' | 'success' | 'warning' | 'error'>>
 
 export const BUILTIN: Record<ThemeType, BaseRoles> = {
   dark: {
@@ -57,7 +62,7 @@ export const BUILTIN: Record<ThemeType, BaseRoles> = {
     muted: '#9c9a92',
     line: '#33322e',
     accent: '#4fc39a',
-    ...STATUS
+    ...STATUS.dark
   },
   light: {
     bg: '#fbfaf7',
@@ -65,7 +70,7 @@ export const BUILTIN: Record<ThemeType, BaseRoles> = {
     muted: '#6b6a65',
     line: '#e4e1d8',
     accent: '#0b6e4f',
-    ...STATUS
+    ...STATUS.light
   }
 }
 
